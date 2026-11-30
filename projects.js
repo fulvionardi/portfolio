@@ -154,6 +154,26 @@ const PROJECTS = [
     links: []
   },
   {
+    id: "indoor-localization",
+    title: "Smartphone Indoor Localization",
+    summary: "An Android app that tracks where you are inside a building using only Wi-Fi signals and the phone's motion sensors.",
+    skills: ["Android", "Java", "Particle Filter", "Bayesian Inference", "Signal Processing", "Machine Learning"],
+    year: "2024", // TODO: check the year
+    image: "",
+    description: [
+      "Built with a teammate for the Smartphone Sensing course at TU Delft: three Android apps of increasing complexity, all running on the phone itself (a Samsung Galaxy S10). No GPS, no extra hardware: just the Wi-Fi signal strengths the phone can already see, and its accelerometer, gyroscope and magnetometer.",
+      "The first app recognises what you're doing (walking, standing or doing squats) from accelerometer data, and makes a first guess at which room you're in. The second locates you among 14 areas of a floor with a Bayesian filter over Wi-Fi signal strengths. The final app tracks you continuously on a map of the floor with a particle filter: many guesses of your position that move as you walk, die when they pass through walls, and converge on your real position."
+    ],
+    highlights: [
+      "Activity recognition at ~99% accuracy: Fourier transform of accelerometer data (JTransforms) and a kNN classifier",
+      "Bayesian Wi-Fi localization across 14 areas at ~93% accuracy, using kernel density estimates of signal strength per access point. Still 90% accurate two weeks after the training data was collected",
+      "Particle filter motion model from step counting and phone orientation, with noise on stride length and heading",
+      "My part of the final app: mapping floor-plan coordinates to the screen, the live map view, weighted resampling, and detecting particles in impossible positions, such as outside the floor or through a wall (cell checks with JTS Topology Suite)",
+      "Weighted resampling lets the filter recover when the particles get stuck in the wrong part of the floor"
+    ],
+    links: []
+  },
+  {
     title: "Project Four",
     summary: "A full-stack web app placeholder.",
     skills: ["TypeScript", "Node.js", "PostgreSQL"],
