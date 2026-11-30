@@ -1,0 +1,83 @@
+<!doctype html>
+<!-- Change data-palette to: marigold · lavender · sage · sky · rose · butter -->
+<html lang="en" data-palette="marigold">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Fulvio Nardi — Portfolio</title>
+  <meta name="description" content="Portfolio of Fulvio Nardi: projects, skills and contact." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Japanese glyphs only (こんにちは 日本), so the download stays tiny -->
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@800&text=%E3%81%93%E3%82%93%E3%81%AB%E3%81%A1%E3%81%AF&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <!-- three.js for 3D project previews (only downloaded when a 3D card is opened) -->
+  <script type="importmap">
+  { "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+  } }
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="logo" href="#top">Fulvio Nardi</a>
+    <nav>
+      <a href="#projects">Projects</a>
+      <a href="#about">About</a>
+      <a href="#contact">Contact</a>
+    </nav>
+  </header>
+
+  <main id="top">
+    <!-- The greeting cycles Hi → Ciao → こんにちは every two seconds (see script.js) -->
+    <section class="hero">
+      <p class="eyebrow">Open to opportunities</p>
+      <h1><span class="hero-line"><span class="greet-slot" id="greet-slot"><span class="greet" id="greet" lang="en">Hi</span></span>, I'm <span class="highlight">Fulvio Nardi</span>.</span><br />I build things.</h1>
+      <p class="lead">A short intro line about who you are, what you do and what you're looking for. Replace this with your own text.</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="#projects">See my work</a>
+        <a class="btn btn-ghost" href="#contact">Get in touch</a>
+      </div>
+    </section>
+
+    <section id="projects" class="section">
+      <div class="section-head">
+        <h2>Projects</h2>
+        <p class="muted">Click a card to expand it. Filter by skill below.</p>
+      </div>
+      <div class="filters" id="filters" role="toolbar" aria-label="Filter projects by skill"></div>
+      <div class="grid" id="project-grid"></div>
+    </section>
+
+    <section id="about" class="section about">
+      <h2>About</h2>
+      <div class="about-body">
+        <div class="avatar" aria-hidden="true">FN</div>
+        <div>
+          <p>Placeholder about text. Talk about your background, what you studied, what you enjoy working on and what kind of role you're after.</p>
+          <p class="muted">Add a second paragraph here, perhaps about interests outside work.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="contact" class="section contact">
+      <h2>Let's talk</h2>
+      <p class="lead">Open to new opportunities. The quickest way to reach me is email.</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="mailto:fulvio.nardi1@gmail.com">fulvio.nardi1@gmail.com</a>
+        <a class="btn btn-ghost" href="#" target="_blank" rel="noopener">LinkedIn</a>
+        <a class="btn btn-ghost" href="#" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>© <span id="year"></span> Fulvio Nardi</p>
+  </footer>
+
+  <script src="projects.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>

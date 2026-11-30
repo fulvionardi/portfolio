@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>E-Paper Display — 3D</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #e9e7e2; font: 14px/1.4 system-ui, sans-serif; }
+  #viewer { position: fixed; inset: 0; }
+  #viewer canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+  .controls { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; gap: 6px;
+              padding: 6px; border-radius: 12px; background: rgba(255,255,255,.7); backdrop-filter: blur(10px); }
+  .controls button, .controls label { border: 0; background: none; font: inherit; padding: 8px 14px; border-radius: 8px; cursor: pointer; color: #1d1d1f; }
+  .controls button:hover, .controls label:hover { background: rgba(0,0,0,.06); }
+  .controls .on { background: #1d1d1f; color: #fff; }
+  .controls .xr { display: flex; align-items: center; gap: 8px; cursor: default; }
+  .controls .xr input { width: 110px; accent-color: #1d1d1f; }
+  #leaders, #labels { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; transition: opacity .2s; }
+  #leaders polyline { fill: none; stroke: #1d1d1f; stroke-width: 1; opacity: .55; }
+  #leaders circle { fill: #fff; stroke: #1d1d1f; stroke-width: 1.4; }
+  .lbl { position: absolute; transform: translateY(-50%); max-width: 230px; font-size: 12.5px; line-height: 1.3; color: #6e6c66; }
+  .lbl b { display: block; color: #1d1d1f; font-weight: 600; font-size: 13px; }
+  .lbl.left { text-align: right; }
+  @media (max-width: 760px) { .lbl span { display: none; } .lbl { max-width: 120px; font-size: 11px; } }
+</style>
+<!-- three.js from a CDN; pin the version you test with -->
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="viewer"></div>
+<svg id="leaders" aria-hidden="true"></svg><div id="labels"></div>
+<div class="controls">
+  <label class="xr">X-ray <input id="xray" type="range" min="0" max="100" value="0"></label>
+  <button id="labelsBtn" class="on">Labels</button>
+  <label for="upload">Upload your picture</label>
+  <input id="upload" type="file" accept="image/*" hidden>
+  <button id="eink" class="on" title="Convert to the six Spectra 6 inks">E-ink look</button>
+  <button id="reset">Reset</button>
+</div>
+
+<script type="module">
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+const MODEL_URL = "epaper-device.glb";      // units: metres, front faces +Z
+const SCREEN_W = 480, SCREEN_H = 720;       // panel resolution (2:3 portrait)
+
+// Spectra 6 inks as they look on the real panel
+const INKS = [[28,28,30],[226,224,214],[222,196,20],[176,46,36],[44,78,150],[58,112,72]];
+
+// ---------- scene ----------
+const host = document.getElementById("viewer");
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.shadowMap.enabled = true;
+host.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.85;
+
+const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 10);
+camera.position.set(0.11, 0.09, 0.22);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.minDistance = 0.08; controls.maxDistance = 0.6;
+
+const sun = new THREE.DirectionalLight(0xfffaf3, 2.1);
+sun.position.set(-0.12, 0.26, 0.16);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.radius = 10;
+Object.assign(sun.shadow.camera, { left: -0.12, right: 0.12, top: 0.12, bottom: -0.12, near: 0.01, far: 0.8 });
+scene.add(sun);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.ShadowMaterial({ opacity: 0.18 }));
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+// ---------- model ----------
+let screenMat = null, defaultMap = null, source = null, einkLook = true;
+let device = null, internals = null, xray = 0, showLabels = true;
+const fadeMats = [];   // [material, how far it fades]
+
+// Label anchors in model coordinates (metres)
+const LABELS = [{"text": "Panel ribbon · 32 pins, 0.8 mm pitch, folded under the panel", "p": [0, -0.03682, 0.00012]}, {"text": "ATtiny1616 · pins 9–14: BUSY, RES#, DC, CS#, SCK, MOSI", "p": [-0.0325, -0.00852, 0.00093]}, {"text": "Booster · L1 47 µH, Q1, R2 2.2 Ω (pins 2, 3)", "p": [-0.0326, -0.02732, 0.00088]}, {"text": "C15–C18, C21, C2, R9, R1 · pins 1–8, 15, 16", "p": [-0.0312, -0.01892, 0.00088]}, {"text": "Pump caps C11–C14 · pins 25–32", "p": [0.0312, -0.02052, 0.00088]}, {"text": "C3–C5, C8–C10, C22 · pins 17–24", "p": [0.0312, -0.00772, 0.00088]}, {"text": "D1–D3 + C6 · VGH / VGL pump", "p": [0.0337, -0.01092, 0.00078]}, {"text": "ST25DV NFC chip · energy harvest + data", "p": [0.024, 0.04632, 0.00063]}, {"text": "LDO + 4 × 22 µF buffer", "p": [0.0307, 0.04632, 0.00088]}, {"text": "NFC coil · copper trace on the flex, 5 turns", "p": [0.027, 0.013, 8e-05]}, {"text": "Back contacts · GND · VCC · RX · TX · UPDI · GPIO", "p": [0, 0.04632, 0]}, {"text": "Flex PCB · 2 layers, 0.1 mm", "p": [-0.0338, 0.039, 8e-05]}];
+
+new GLTFLoader().load(MODEL_URL, (gltf) => {
+  device = gltf.scene;
+  device.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+
+  // stand it on the desk, leaning back slightly
+  const lean = 0.30;
+  const box = new THREE.Box3().setFromObject(device);
+  const h = box.max.y - box.min.y;
+  device.rotation.set(-lean, 0.32, 0, "YXZ");
+  device.position.set(0, (h / 2) * Math.cos(lean), -(h / 2) * Math.sin(lean));
+  scene.add(device);
+  controls.target.set(0, (h / 2) * Math.cos(lean) - 0.004, -(h / 2) * Math.sin(lean) + 0.004);
+
+  // x-ray: these materials fade out, the circuit underneath fades in
+  device.traverse((o) => {
+    if (!o.isMesh) return;
+    const name = o.material.name;
+    if (name === "PVC" || name === "PVCMark" || name === "Coverlay") { fadeMats.push([o.material, 0.84]); o.renderOrder = 3; }
+    if (name === "DisplayGlass" || name === "ScreenMaterial") { fadeMats.push([o.material, 0.92]); o.renderOrder = 2; }
+    if (name === "FlexPCB") o.material.depthWrite = false;
+  });
+  internals = device.getObjectByName("Internals");
+  setXray(xray);
+
+  // the swappable screen
+  const screen = device.getObjectByName("Screen");
+  screenMat = screen.material;
+  defaultMap = screenMat.map;
+  window.dispatchEvent(new Event("epaper-ready"));
+});
+
+// ---------- x-ray ----------
+function setXray(v) {
+  xray = v;
+  if (!device) return;
+  internals.visible = v > 0.001;
+  for (const [m, k] of new Set(fadeMats)) {
+    m.transparent = v > 0; m.opacity = 1 - k * v; m.depthWrite = v < 0.3; m.needsUpdate = true;
+  }
+}
+window.setXray = setXray;
+document.getElementById("xray").addEventListener("input", (e) => setXray(e.target.value / 100));
+document.getElementById("labelsBtn").addEventListener("click", (e) => { showLabels = !showLabels; e.currentTarget.classList.toggle("on", showLabels); });
+
+// labels in two columns beside the device, with leader lines
+const labelLayer = document.getElementById("labels"), labelSvg = document.getElementById("leaders");
+const labelEls = LABELS.map((l) => {
+  const el = document.createElement("div"); el.className = "lbl";
+  const [title, ...rest] = l.text.split(" · ");
+  el.append(Object.assign(document.createElement("b"), { textContent: title }), Object.assign(document.createElement("span"), { textContent: rest.join(" · ") }));
+  labelLayer.appendChild(el); return el;
+});
+const v3 = new THREE.Vector3();
+function toScreen(x, y, z, w, h) { v3.set(x, y, z); device.localToWorld(v3); v3.project(camera); return [(v3.x + 1) / 2 * w, (1 - v3.y) / 2 * h]; }
+function layoutLabels() {
+  const vis = device && showLabels && xray > 0.5;
+  labelLayer.style.opacity = labelSvg.style.opacity = vis ? Math.min(1, (xray - 0.5) * 4) : 0;
+  if (!vis) { labelSvg.innerHTML = ""; return; }
+  const w = labelLayer.clientWidth, h = labelLayer.clientHeight;
+  const bb = new THREE.Box3().setFromObject(device);
+  let minX = Infinity, maxX = -Infinity;
+  for (const x of [bb.min.x, bb.max.x]) for (const y of [bb.min.y, bb.max.y]) for (const z of [bb.min.z, bb.max.z]) {
+    v3.set(x, y, z).project(camera); const sx = (v3.x + 1) / 2 * w; minX = Math.min(minX, sx); maxX = Math.max(maxX, sx);
+  }
+  const cx = (minX + maxX) / 2, gap = Math.max(40, h * 0.062);
+  const items = LABELS.map((l, i) => { const [sx, sy] = toScreen(...l.p, w, h); return { i, sx, sy, left: sx < cx }; });
+  let svg = "";
+  for (const left of [true, false]) {
+    const col = items.filter((it) => it.left === left).sort((a, b) => a.sy - b.sy);
+    const ys = col.map((c) => c.sy);
+    for (let k = 1; k < ys.length; k++) ys[k] = Math.max(ys[k], ys[k - 1] + gap);
+    const over = ys.length ? Math.max(0, ys[ys.length - 1] - (h - 96)) : 0;
+    for (let k = 0; k < ys.length; k++) ys[k] = Math.max(ys[k] - over, 24 + k * gap);
+    const colX = left ? Math.max(16, minX - 36) : Math.min(w - 16, maxX + 36);
+    col.forEach((c, k) => {
+      const el = labelEls[c.i];
+      el.classList.toggle("left", left);
+      el.style.top = `${ys[k]}px`;
+      el.style.left = left ? "auto" : `${colX + 8}px`;
+      el.style.right = left ? `${w - colX + 8}px` : "auto";
+      svg += `<polyline points="${c.sx},${c.sy} ${colX + (left ? 14 : -14)},${ys[k]} ${colX},${ys[k]}"/><circle cx="${c.sx}" cy="${c.sy}" r="3.2"/>`;
+    });
+  }
+  labelSvg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+  labelSvg.innerHTML = svg;
+}
+
+// ---------- putting a picture on the screen ----------
+// Cover-crops any image to 480x720 and (optionally) dithers it to the 6 inks.
+function toScreenCanvas(img, dither) {
+  const c = document.createElement("canvas");
+  c.width = SCREEN_W; c.height = SCREEN_H;
+  const g = c.getContext("2d");
+  const s = Math.max(SCREEN_W / img.width, SCREEN_H / img.height);
+  g.fillStyle = "#e2e0d6"; g.fillRect(0, 0, SCREEN_W, SCREEN_H);
+  g.drawImage(img, (SCREEN_W - img.width * s) / 2, (SCREEN_H - img.height * s) / 2, img.width * s, img.height * s);
+  if (!dither) return c;
+
+  const data = g.getImageData(0, 0, SCREEN_W, SCREEN_H), px = data.data;
+  const buf = new Float32Array(SCREEN_W * SCREEN_H * 3);
+  for (let i = 0, j = 0; i < px.length; i += 4, j += 3) { buf[j] = px[i]; buf[j + 1] = px[i + 1]; buf[j + 2] = px[i + 2]; }
+  const push = (x, y, er, eg, eb, f) => {
+    if (x < 0 || x >= SCREEN_W || y >= SCREEN_H) return;
+    const k = (y * SCREEN_W + x) * 3; buf[k] += er * f; buf[k + 1] += eg * f; buf[k + 2] += eb * f;
+  };
+  for (let y = 0; y < SCREEN_H; y++) for (let x = 0; x < SCREEN_W; x++) {      // Floyd–Steinberg
+    const k = (y * SCREEN_W + x) * 3;
+    const clamp = (v) => (v < 0 ? 0 : v > 255 ? 255 : v);
+    const r = clamp(buf[k]), gr = clamp(buf[k + 1]), b = clamp(buf[k + 2]);
+    let best = INKS[0], bestD = Infinity;
+    for (const ink of INKS) {
+      const d = (r - ink[0]) ** 2 + (gr - ink[1]) ** 2 + (b - ink[2]) ** 2;
+      if (d < bestD) { bestD = d; best = ink; }
+    }
+    const er = r - best[0], eg = gr - best[1], eb = b - best[2];
+    push(x + 1, y, er, eg, eb, 7 / 16); push(x - 1, y + 1, er, eg, eb, 3 / 16);
+    push(x, y + 1, er, eg, eb, 5 / 16); push(x + 1, y + 1, er, eg, eb, 1 / 16);
+    const o = (y * SCREEN_W + x) * 4; px[o] = best[0]; px[o + 1] = best[1]; px[o + 2] = best[2]; px[o + 3] = 255;
+  }
+  g.putImageData(data, 0, 0);
+  return c;
+}
+
+function refreshScreen() {
+  if (!screenMat) return;
+  if (screenMat.map && screenMat.map !== defaultMap) screenMat.map.dispose();
+  if (!source) { screenMat.map = defaultMap; }
+  else {
+    const tex = new THREE.CanvasTexture(toScreenCanvas(source, einkLook));
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    screenMat.map = tex;
+  }
+  screenMat.needsUpdate = true;
+}
+
+// Public helper: setScreenImage(HTMLImageElement | canvas | url string)
+window.setScreenImage = (img) => {
+  if (typeof img === "string") {
+    const im = new Image(); im.crossOrigin = "anonymous";
+    im.onload = () => window.setScreenImage(im); im.src = img; return;
+  }
+  source = img; refreshScreen();
+};
+
+document.getElementById("upload").addEventListener("change", (e) => {
+  const file = e.target.files[0]; if (!file) return;
+  const url = URL.createObjectURL(file), im = new Image();
+  im.onload = () => { window.setScreenImage(im); URL.revokeObjectURL(url); };
+  im.src = url; e.target.value = "";
+});
+document.getElementById("eink").addEventListener("click", (e) => {
+  einkLook = !einkLook; e.currentTarget.classList.toggle("on", einkLook); refreshScreen();
+});
+document.getElementById("reset").addEventListener("click", () => { source = null; refreshScreen(); });
+
+// ---------- loop ----------
+function resize() {
+  const { clientWidth: w, clientHeight: h } = host;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(host);
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); layoutLabels(); });
+</script>
+</body>
+</html>
