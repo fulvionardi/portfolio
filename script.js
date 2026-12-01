@@ -12,6 +12,75 @@
   const slug = (s) => String(s).toLowerCase().normalize("NFKD").replace(/[^\w\s-]/g, "").trim().replace(/[\s_-]+/g, "-");
   const projectId = (p) => p.id || slug(p.title);
 
+  // ── Story timeline (optional `story` array in projects.js) ──
+  function bitsHTML(b) {
+    const total = b.fields.reduce((n, f) => n + f.bits, 0);
+    const cells = b.fields
+      .map((f) => String(Number(f.value ?? 0).toString(2)).padStart(f.bits, "0")
+        .split("").map((d) => `<span class="bit">${d}</span>`).join(""))
+      .join("");
+    const labels = b.fields
+      .map((f) => `<span class="bits-field" style="grid-column: span ${f.bits}">${esc(f.label)}${f.note ? `<small>${esc(f.note)}</small>` : ""}</span>`)
+      .join("");
+    return `<div class="bits" style="--bits: ${total}">
+        <div class="bits-row">${cells}</div>
+        <div class="bits-row bits-labels">${labels}</div>
+        ${b.caption ? `<p class="bits-caption">${esc(b.caption)}</p>` : ""}
+      </div>`;
+  }
+
+  // A stage without an image (src) shows an "In progress" tile instead
+  const PENDING = `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h12M6 22h12M7 2v4a5 5 0 0 0 5 5 5 5 0 0 0 5-5V2M7 22v-4a5 5 0 0 1 5-5 5 5 0 0 1 5 5v4"/></svg>`;
+
+  function figureHTML(f) {
+    // ratio (width / height) lets the photos in a sequence line up at the same height
+    return `<figure class="story-fig${f.style ? " is-" + esc(f.style) : ""}"${f.ratio ? ` style="--ar: ${Number(f.ratio)}"` : ""}>
+        <div class="fig-frame">
+          ${f.src ? `<button class="zoom" type="button" aria-label="Enlarge image: ${esc(f.label ? f.label + ". " : "")}${esc(f.caption || f.alt)}">
+            <img src="${esc(f.src)}" alt="${esc(f.alt || f.caption)}" loading="lazy" />
+          </button>` : `<div class="pending-tile">${PENDING}<span>${esc(f.pending || "In progress")}</span></div>`}
+        </div>
+        ${f.label || f.caption ? `<figcaption>${f.label ? `<b>${esc(f.label)}</b>` : ""}${esc(f.caption)}</figcaption>` : ""}
+      </figure>`;
+  }
+
+  function storyHTML(p) {
+    if (!(p.story || []).length) return "";
+    const steps = p.story.map((s, k) => {
+      const text = [].concat(s.text || []).map((t) => `<p>${esc(t)}</p>`).join("");
+      const figs = (s.images || []).map(figureHTML).join("");
+      // sequence: the images become one full-width row (e.g. prototype stages) with arrows between them
+      // stack: the images sit one above the other instead of side by side
+      return `<li class="story-step${figs ? "" : " no-media"}${figs && s.sequence ? " is-sequence" : ""}${figs && s.stack ? " is-stacked" : ""}">
+          <span class="story-marker" aria-hidden="true">${k + 1}</span>
+          <div class="story-body">
+            ${s.when ? `<div class="story-when">${esc(s.when)}</div>` : ""}
+            <h3 class="story-heading">${esc(s.title)}</h3>
+            ${text}
+            ${s.bits ? bitsHTML(s.bits) : ""}
+          </div>
+          ${figs ? `<div class="story-media" data-count="${s.images.length}">${figs}</div>` : ""}
+        </li>`;
+    }).join("");
+    return `<section class="story" aria-label="${esc(p.title)}: how it was built">
+        <h4 class="story-title">${esc(p.storyTitle || "How it came together")}</h4>
+        <ol class="story-steps">${steps}</ol>
+      </section>`;
+  }
+
+  // ── How each project was built: by hand, AI-assisted or built with AI ──
+  const HAND = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>`;
+  const SPARK = `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.1 6.4L20.5 10.5 14.1 12.6 12 19l-2.1-6.4L3.5 10.5l6.4-2.1z"/><path d="M19 15l.9 2.6 2.6.9-2.6.9L19 22l-.9-2.6-2.6-.9 2.6-.9z"/></svg>`;
+  const BUILT = {
+    hand: { icon: HAND, label: "By hand", title: "Written by hand, without AI coding tools" },
+    partial: { icon: HAND + SPARK, label: "AI-assisted", title: "Written by hand, with help from AI coding tools" },
+    ai: { icon: SPARK, label: "Built with AI", title: "Mostly written with AI coding tools" }
+  };
+  const builtBadge = (kind, extra = "") => {
+    const b = BUILT[kind];
+    return b ? `<span class="built built-${kind}${extra}" title="${b.title}">${b.icon}<span>${b.label}</span></span>` : "";
+  };
+
   function cardHTML(p, i) {
     const paragraphs = [].concat(p.description || []).map((t) => `<p>${esc(t)}</p>`).join("");
     const highlights = (p.highlights || []).length
@@ -28,7 +97,7 @@
       ? `<video src="${esc(p.video)}"${p.image ? ` poster="${esc(p.image)}"` : ""} muted loop playsinline controls preload="none" aria-label="${esc(p.title)} demo video"></video>`
       : p.image
       ? `<img src="${esc(p.image)}" alt="${esc(p.title)} screenshot" loading="lazy"${p.imagePosition ? ` style="object-position: ${esc(p.imagePosition)}"` : ""} />`
-      : `<div class="media-placeholder"><div><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>Image placeholder</div></div>`;
+      : ""; // no image: the text takes the full width
 
     return `
       <article class="card" id="${esc(projectId(p))}" data-skills="${esc((p.skills || []).join("|"))}">
@@ -37,6 +106,7 @@
             <div>
               <h3 class="card-title">${esc(p.title)}</h3>
               ${p.year ? `<div class="card-year">${esc(p.year)}</div>` : ""}
+              ${builtBadge(p.built)}
             </div>
             <span class="chevron">${chevron}</span>
           </div>
@@ -45,14 +115,15 @@
         </button>
         <div class="card-details" id="details-${i}" role="region" aria-label="${esc(p.title)} details">
           <div class="card-details-inner">
-            <div class="card-details-content${p.video || p.model ? " has-wide-media" : ""}">
-              <div class="media">${media}</div>
+            <div class="card-details-content${p.video || p.model ? " has-wide-media" : ""}${media ? "" : " no-media"}">
+              ${media ? `<div class="media">${media}</div>` : ""}
               <div class="details-text">
                 <h4>About this project</h4>
                 ${paragraphs}
                 ${highlights}
                 ${links}
               </div>
+              ${storyHTML(p)}
               <div class="card-footer">
                 <button class="btn btn-ghost back-btn" type="button">↑ Back to projects</button>
               </div>
@@ -108,8 +179,32 @@
     floatClose.classList.toggle("is-visible", show);
   }
 
+  // Lightbox for story images: click a photo to see it full size
+  const lightbox = document.createElement("dialog");
+  lightbox.className = "lightbox";
+  lightbox.innerHTML = `<figure><img alt="" /><figcaption></figcaption></figure>
+    <button class="lightbox-close" type="button" aria-label="Close image">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3l12 12M15 3L3 15" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+    </button>`;
+  document.body.appendChild(lightbox);
+  lightbox.addEventListener("click", () => lightbox.close()); // any click closes it
+  grid.addEventListener("click", (e) => {
+    const zoom = e.target.closest(".zoom");
+    if (!zoom) return;
+    const img = zoom.querySelector("img");
+    const fig = zoom.closest("figure");
+    lightbox.querySelector("img").src = img.currentSrc || img.src;
+    lightbox.querySelector("img").alt = img.alt;
+    const label = fig.querySelector("figcaption b")?.textContent;
+    const caption = fig.querySelector("figcaption")?.textContent || "";
+    lightbox.querySelector("figcaption").textContent = label ? label + ": " + caption.slice(label.length) : caption;
+    lightbox.querySelector("figure").className = fig.classList.contains("is-cutout") ? "is-cutout" : "";
+    lightbox.showModal();
+  });
+
   floatClose.addEventListener("click", () => closeAndReturn(openCard()));
   document.addEventListener("keydown", (e) => {
+    if (lightbox.open) return; // Escape closes the lightbox first, not the card
     if (e.key === "Escape" && openCard()) closeAndReturn(openCard());
   });
   let floatTicking = false;
@@ -240,6 +335,14 @@
       // Unknown hash (not a card, not a section like #about): fall back to the projects section
       document.getElementById("projects").scrollIntoView({ block: "start" });
     }
+  }
+
+  // Legend under the Projects heading, only listing the kinds that are in use
+  const legend = document.getElementById("built-legend");
+  if (legend) {
+    const used = Object.keys(BUILT).filter((k) => PROJECTS.some((p) => p.built === k));
+    legend.innerHTML = used.map((k) => `<span class="legend-item">${builtBadge(k)}<span class="built-desc">${BUILT[k].title}</span></span>`).join("");
+    legend.hidden = !used.length;
   }
 
   renderCards();

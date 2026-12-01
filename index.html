@@ -33,9 +33,8 @@
   <main id="top">
     <!-- The greeting cycles Hi → Ciao → こんにちは every two seconds (see script.js) -->
     <section class="hero">
-      <p class="eyebrow">Open to opportunities</p>
       <h1><span class="hero-line"><span class="greet-slot" id="greet-slot"><span class="greet" id="greet" lang="en">Hi</span></span>, I'm <span class="highlight">Fulvio Nardi</span>.</span><br />I build things.</h1>
-      <p class="lead">A short intro line about who you are, what you do and what you're looking for. Replace this with your own text.</p>
+      <p class="lead">Software engineer in Den Haag, working in Python, Java and C/C++. I like code that touches the real world.</p>
       <div class="hero-actions">
         <a class="btn btn-primary" href="#projects">See my work</a>
         <a class="btn btn-ghost" href="#contact">Get in touch</a>
@@ -46,6 +45,7 @@
       <div class="section-head">
         <h2>Projects</h2>
         <p class="muted">Click a card to expand it. Filter by skill below.</p>
+        <div class="built-legend" id="built-legend" hidden></div>
       </div>
       <div class="filters" id="filters" role="toolbar" aria-label="Filter projects by skill"></div>
       <div class="grid" id="project-grid"></div>
@@ -56,8 +56,12 @@
       <div class="about-body">
         <div class="avatar" aria-hidden="true">FN</div>
         <div>
-          <p>Placeholder about text. Talk about your background, what you studied, what you enjoy working on and what kind of role you're after.</p>
-          <p class="muted">Add a second paragraph here, perhaps about interests outside work.</p>
+          <dl class="facts">
+            <div><dt>Education</dt><dd>MSc Computer Science (AI), TU Delft<br />BSc Technical Computer Science, University of Twente</dd></div>
+            <div><dt>Experience</dt><dd>Moneybird: Java development intern<br />TOPdesk: full-stack development intern<br />Rockwell Automation: Python edge AI intern</dd></div>
+            <div><dt>Languages</dt><dd>Italian (native), English (fluent), Dutch (B1), Japanese (conversational)</dd></div>
+            <div><dt>Based in</dt><dd>Den Haag, Netherlands</dd></div>
+          </dl>
         </div>
       </div>
     </section>
@@ -67,8 +71,8 @@
       <p class="lead">Open to new opportunities. The quickest way to reach me is email.</p>
       <div class="hero-actions">
         <a class="btn btn-primary" href="mailto:fulvio.nardi1@gmail.com">fulvio.nardi1@gmail.com</a>
-        <a class="btn btn-ghost" href="#" target="_blank" rel="noopener">LinkedIn</a>
-        <a class="btn btn-ghost" href="#" target="_blank" rel="noopener">GitHub</a>
+        <a class="btn btn-ghost" href="https://www.linkedin.com/in/fulvio-nardi-465b44192/" target="_blank" rel="noopener">LinkedIn</a>
+        <a class="btn btn-ghost" href="https://github.com/fulvionardi" target="_blank" rel="noopener">GitHub</a>
       </div>
     </section>
   </main>

@@ -8,7 +8,7 @@
 //  skills       – tags shown on the card (also power the filter bar)
 //  year         – optional
 //  image        – path to an image, e.g. "assets/my-project.png"
-//                 (leave "" to show a placeholder)
+//                 (leave "" for no image: the text takes the full width)
 //  imagePosition – optional: which part of the image stays visible when
 //                 it's cropped, e.g. "right", "top", "center" (default)
 //  video        – optional MP4, e.g. "assets/demo.mp4". Shown instead of the
@@ -21,15 +21,21 @@
 //                 Use an array for multiple paragraphs.
 //  highlights   – optional bullet points shown when expanded
 //  links        – optional buttons shown when expanded
+//  built        – how it was made: "hand" (by hand), "partial" (AI-assisted)
+//                 or "ai" (built with AI). Shown as a badge on the card.
+//  story        – optional "How it came together" timeline shown under the
+//                 details: steps with when, title, text and images
+//                 (style: "cutout" for transparent photos, "diagram" for
+//                 renders on white). See Blue&Go below.
 // ─────────────────────────────────────────────────────────────
 
 const PROJECTS = [
   {
     id: "grocery-assistant",
     title: "ShopSmart Assistant",
+    built: "ai",
     summary: "An AI grocery assistant that turns a chat message into a full shopping cart.",
     skills: ["React", "TypeScript", "Python", "FastAPI", "Pydantic AI", "Turso"],
-    year: "2026",
     image: "assets/shopsmart-assistant.png",
     imagePosition: "right", // keep the chatbot panel in view when the image is cropped
     video: "assets/freshmart-demo.mp4",
@@ -50,9 +56,9 @@ const PROJECTS = [
   },
   {
     title: "BYOM: Build Your Own Mail Server",
+    built: "hand",
     summary: "An SMTP mail server written from scratch in Java, built during my internship at Moneybird.",
     skills: ["Java", "SMTP", "DKIM", "REST API", "SQLite", "DNS"],
-    year: "2022",
     image: "assets/byom-poster.jpg",
     video: "assets/byom-demo.mp4",
     description: [
@@ -70,9 +76,9 @@ const PROJECTS = [
   {
     id: "epaper-driver",
     title: "NFC E-Paper Display",
+    built: "partial",
     summary: "A card-thin colour e-paper display, powered and updated over NFC.",
-    skills: ["KiCad", "PCB Design", "Flex PCB", "Embedded", "NFC", "three.js"],
-    year: "", // TODO: add the year
+    skills: ["KiCad", "PCB Design", "Embedded", "Hardware", "NFC"],
     image: "",
     // Interactive 3D preview with an Outside / Circuit toggle (see viewer3d.js)
     model: {
@@ -108,15 +114,27 @@ const PROJECTS = [
       "Whole device 72 × 99.6 × 0.95 mm",
       "Interactive 3D model built for the web with three.js"
     ],
+    story: [
+      {
+        when: "Prototypes",
+        title: "From PCB layout to custom board",
+        sequence: true,
+        images: [
+          { src: "assets/ep-layout.webp", style: "diagram", ratio: 1.11, label: "1. PCB layout", caption: "The driver board, laid out in KiCad." },
+          { src: "assets/ep-breadboard.webp", ratio: 1.371, label: "2. Breadboard", caption: "Testing the drive circuit with an ESP32." },
+          { src: "assets/ep-board.webp", style: "cutout", ratio: 0.918, label: "3. Assembled board", caption: "The finished driver board." },
+          { ratio: 0.918, label: "4. NFC flex version", caption: "The card-thin display in the 3D model above.", pending: "In progress" }
+        ]
+      }
+    ],
     links: []
   },
   {
     id: "blue-and-go",
     title: "Blue&Go Button",
-    // TODO: check the summary, description and highlights; they're based only on the 3D model
-    summary: "A wireless, rechargeable light-up button with sound, built around an ESP32.",
-    skills: ["ESP32", "Embedded", "Electronics", "3D Printing", "three.js"],
-    year: "", // TODO: add the year
+    built: "hand",
+    summary: "Like Kahoot, but with big physical buttons: teams race to press first, and the teacher runs the quiz from a web page.",
+    skills: ["ESP32", "C++", "Embedded", "Hardware", "Electronics", "3D Printing"],
     image: "",
     model: {
       src: "assets/bluego-button.glb",
@@ -141,72 +159,110 @@ const PROJECTS = [
       ]
     },
     description: [
-      "Blue&Go is a palm-sized smart button: a big translucent dome on top, with an ESP32, a speaker and its amplifier, and a rechargeable battery packed inside a 3D-printed case.",
-      "Switch to Circuit view to see how it all fits: the arcade switch under the dome, the electronics stacked around it, and the charging hardware at the bottom. It charges over USB-C or wirelessly through the coil in the base."
+      "Blue&Go is a quiz game for lectures, like Kahoot, but instead of answering on their phones each team gets a big dome button. When the teacher starts a question, every button lights up blue, and the first team to slam theirs gets to answer. The teacher marks the answer right or wrong with a presentation clicker, the button flashes green or red with a matching tune, and a web page keeps the leaderboard.",
+      "We built it in 10 weeks as a team of five for the BSc Computer Science design project at the University of Twente. Switch to Circuit view to see what's inside, or scroll down for how it came together."
     ],
     highlights: [
-      "ESP32 with Wi-Fi and Bluetooth",
-      "Speaker with its own amplifier, and a boost converter for the battery",
-      "Charges over USB-C or wirelessly, with a charge LED",
-      "Case designed for 3D printing, 110 mm across",
-      "Interactive 3D model built for the web with three.js"
+      "Every button is an ESP32. They talk to a master ESP32 over ESP-NOW, and the master talks to the browser through the Web Serial API",
+      "Compact radio protocol: each message is a single byte, with 5 bits for the button ID and 3 for the command",
+      "Enclosure modelled in Fusion 360 with screw mounts, so every module can be swapped out. We 3D-printed four buttons in total"
+    ],
+    story: [
+      {
+        when: "Prototypes",
+        title: "From laser-cut box to 3D print",
+        sequence: true,
+        images: [
+          { src: "assets/bluego-lofi.webp", style: "cutout", ratio: 1.08, label: "1. Lo-fi", caption: "Laser-cut plywood, to test size and feel." },
+          { src: "assets/bluego-protoboard.webp", ratio: 1.34, label: "2. Electronics", caption: "Modules on headers, easy to swap." },
+          { src: "assets/bluego-fusion.webp", style: "diagram", ratio: 1.08, label: "3. 3D model", caption: "Enclosure modelled in Fusion 360." },
+          { src: "assets/bluego-hifi.webp", style: "cutout", ratio: 1, label: "4. Hi-fi", caption: "The 3D-printed button." }
+        ]
+      },
+      {
+        when: "Hardware",
+        title: "One byte per message",
+        text: [
+          "Every button is an ESP32, and so is the master unit plugged into the teacher's laptop. They talk over ESP-NOW, which sends short messages straight from one ESP32 to another, with no Wi-Fi network in between. (Our first design used Arduinos with separate radio modules, but it kept dropping messages.)",
+          "Each message is a single byte. The last 3 bits hold one of 7 commands (begin, question, first, correct, wrong, stop, end), and the first 5 bits hold the button's ID. That allows up to 31 buttons, with ID 0 meaning \"all buttons\". Each button runs a small state machine, and the master keeps track of the game, so a stray command can't arrive at the wrong moment."
+        ],
+        bits: {
+          fields: [
+            { label: "Button ID", note: "1–31 (0 = all)", bits: 5, value: 3 },
+            { label: "Command", note: "7 types", bits: 3, value: 6 }
+          ],
+          caption: "Example: 00011 110 tells button 3 that its answer was correct."
+        }
+      },
+      {
+        when: "Web app",
+        title: "How the website runs the game",
+        stack: true,
+        text: [
+          "The teacher's side is a Next.js web app with Firebase for accounts and saved games. It talks to the master unit over USB through the Web Serial API: the browser asks which port to use, and from then on the page can send and receive those single-byte messages directly.",
+          "Setting up takes three steps: connect the master, sync each team's button (it blinks green), and start. During a round, the page opens the question, pops up the team that pressed first, and the teacher marks the answer right or wrong, on screen or with a presentation clicker. Scores go to a leaderboard and are saved for later."
+        ],
+        images: [
+          { src: "assets/bluego-webapp-connect.webp", style: "diagram", caption: "Connecting to the master over USB, then syncing team buttons." },
+          { src: "assets/bluego-webapp-game.webp", style: "diagram", caption: "A button was pressed: the teacher marks the answer." }
+        ]
+      }
     ],
     links: []
   },
   {
     id: "indoor-localization",
     title: "Smartphone Indoor Localization",
-    summary: "An Android app that tracks where you are inside a building using only Wi-Fi signals and the phone's motion sensors.",
-    skills: ["Android", "Java", "Particle Filter", "Bayesian Inference", "Signal Processing", "Machine Learning"],
-    year: "2024", // TODO: check the year
+    built: "hand",
+    summary: "Android apps that work out where you are inside a building using only Wi-Fi signals and the phone's motion sensors.",
+    skills: ["Android", "Java", "Particle Filter", "kNN", "Machine Learning"],
     image: "",
     description: [
-      "Built with a teammate for the Smartphone Sensing course at TU Delft: three Android apps of increasing complexity, all running on the phone itself (a Samsung Galaxy S10). No GPS, no extra hardware: just the Wi-Fi signal strengths the phone can already see, and its accelerometer, gyroscope and magnetometer.",
-      "The first app recognises what you're doing (walking, standing or doing squats) from accelerometer data, and makes a first guess at which room you're in. The second locates you among 14 areas of a floor with a Bayesian filter over Wi-Fi signal strengths. The final app tracks you continuously on a map of the floor with a particle filter: many guesses of your position that move as you walk, die when they pass through walls, and converge on your real position."
+      "Built with a teammate for the Smartphone Sensing course at TU Delft: a series of Android apps, each one smarter than the last. No GPS and no extra hardware, just the Wi-Fi access points the phone can already see, plus its accelerometer, gyroscope and magnetometer. Everything runs on the phone.",
+      "The first app recognises what you're doing and guesses which of 4 areas you're in. The second narrows it down to 14 areas of a university floor, and the final one tracks you live on a map. Scroll down for how each method works."
     ],
     highlights: [
-      "Activity recognition at ~99% accuracy: Fourier transform of accelerometer data (JTransforms) and a kNN classifier",
-      "Bayesian Wi-Fi localization across 14 areas at ~93% accuracy, using kernel density estimates of signal strength per access point. Still 90% accurate two weeks after the training data was collected",
-      "Particle filter motion model from step counting and phone orientation, with noise on stride length and heading",
-      "My part of the final app: mapping floor-plan coordinates to the screen, the live map view, weighted resampling, and detecting particles in impossible positions, such as outside the floor or through a wall (cell checks with JTS Topology Suite)",
-      "Weighted resampling lets the filter recover when the particles get stuck in the wrong part of the floor"
+      "Activity recognition (walking, standing or squats) at 99% accuracy with a kNN classifier",
+      "Wi-Fi fingerprinting: matches the signal strengths the phone sees against recorded scans",
+      "Particle filter that tracks you on a floor map, combining step counting, compass heading and wall collisions"
     ],
-    links: []
-  },
-  {
-    title: "Project Four",
-    summary: "A full-stack web app placeholder.",
-    skills: ["TypeScript", "Node.js", "PostgreSQL"],
-    year: "2024",
-    image: "",
-    description: [
-      "Placeholder description for a full-stack project."
+    story: [
+      {
+        when: "App 1",
+        title: "Activity recognition and Wi-Fi fingerprinting",
+        text: [
+          "First, the app works out whether you're walking, standing or doing squats from the accelerometer alone. Every 2 seconds it looks at how fast and how strongly the phone moves: standing barely moves, while walking and squats move about as much but at a different rhythm. A kNN classifier compares that with labelled recordings and gets the activity right 99% of the time.",
+          "For location, every spot in a building sees the Wi-Fi access points at its own mix of signal strengths. That mix is a fingerprint. We recorded 280 scans across 4 areas at different times of day, and a kNN classifier matched new scans against them.",
+          "Two tricks helped. The app ignores phone hotspots and keeps only the university's own access points, recognised by their hardware address. And an access point missing from a scan counts as -105 dBm (too weak to detect) instead of being skipped."
+        ],
+        images: [
+          { src: "assets/sps-app1.webp", style: "diagram", caption: "App 1: current area and activity." }
+        ]
+      },
+      {
+        when: "App 2",
+        title: "Narrowing it down to 14 areas",
+        text: [
+          "The second app covers 14 areas of a university floor. Instead of only picking the closest match, it keeps a probability for every area and updates them all with each new Wi-Fi scan (a Bayesian filter). The guess gets more confident over time, and one bad reading can't throw it off. Tested 20 times in each of the 14 areas, it picked the right one 93% of the time."
+        ],
+        images: [
+          { src: "assets/sps-app2-phone.webp", style: "diagram", caption: "App 2: the floor plan with the estimated area circled (B1)." }
+        ]
+      },
+      {
+        when: "Final app",
+        title: "Particle filter: tracking you on the map",
+        text: [
+          "The final app tracks you continuously. It scatters particles, each one a guess of your position, across a map of the floor. Every second it counts your steps with the accelerometer, reads your heading from the phone's rotation sensor, and moves every particle that far in that direction, each with its own stride length and compass offset plus a little noise.",
+          "The floor plan is stored as wall segments, so a particle whose move crosses a wall dies. Survivors gain weight each time they move without hitting one, and new particles are spawned near the heavy ones, so the cloud quickly settles where you really are."
+        ],
+        images: [
+          { src: "assets/sps-app3-phone.webp", style: "diagram", caption: "Final app: the particle cloud (red) has settled in the user's area." }
+        ]
+      }
     ],
-    highlights: ["Placeholder highlight", "Another placeholder highlight"],
-    links: [{ label: "Live demo", url: "#" }]
-  },
-  {
-    title: "Project Five",
-    summary: "A design or UI/UX project placeholder.",
-    skills: ["Figma", "UI Design", "CSS"],
-    year: "2024",
-    image: "",
-    description: [
-      "Placeholder description for a design project."
-    ],
-    highlights: [],
-    links: [{ label: "Case study", url: "#" }]
-  },
-  {
-    title: "Project Six",
-    summary: "A data or automation project placeholder.",
-    skills: ["Python", "SQL", "Automation"],
-    year: "2023",
-    image: "",
-    description: [
-      "Placeholder description for a data or scripting project."
-    ],
-    highlights: ["Placeholder highlight"],
-    links: [{ label: "Source code", url: "#" }]
+    links: [
+      { label: "Source code", url: "https://github.com/fulvionardi/Android-App-Localisation" }
+    ]
   }
 ];
